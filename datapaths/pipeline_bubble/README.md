@@ -41,8 +41,8 @@ O estágio mais denso: decodifica a instrução, lê os operandos e decide os de
 - **[Decodificador](../../componentes/decodificador/) e [banco de registradores](../../componentes/bancoRegistradores/)** &mdash; extraem os campos da instrução e leem os operandos.
 - **[Unidade de controle](../../componentes/ucPrincipal/control_unit_bubble.circ)** &mdash; gera os controles de execução e `read_rs1`/`read_rs2`, que indicam quais registradores a instrução realmente lê.
 - **[Mini-ULA `idULA`](../../componentes/pipelineComponentes/idULA/) e [controle de desvio](../../componentes/ucDesvio/)** &mdash; comparam os operandos para decidir os desvios condicionais. O destino do desvio ou de `jal` é `PC_ID + imm_ID`.
-- **[Unidade de detecção de _hazards_](../../componentes/pipelineComponentes/hazard_detection_unit/hazard_detection_unit.circ)** &mdash; compara as fontes de ID com os destinos de EX e MEM e gera os sinais de pausa e descarte.
-- **[Registrador `ID/EX` com bolhas](../../componentes/estagiosPipeline/ID_EX_stage_bubble/ID_EX_stage_bubble.circ)** &mdash; recebe `Bubble_ID`, selecionando dados e controles neutros para a próxima borda de descida.
+- **[Unidade de detecção de _hazards_](../../componentes/pipelineComponentes/hazard_detection_unit/README.md)** &mdash; compara as fontes de ID com os destinos de EX e MEM e gera os sinais de pausa e descarte.
+- **[Registrador `ID/EX` com bolhas](../../componentes/estagiosPipeline/ID_EX_stage_bubble/README.md)** &mdash; recebe `Bubble_ID`, selecionando dados e controles neutros para a próxima borda de descida.
 
 Os sinais `read_rs1` e `read_rs2` são usados para evitar dependências falsas com bits de imediato, sendo ativados de acordo com a tabela abaixo:
 
