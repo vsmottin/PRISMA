@@ -16,10 +16,10 @@ The main circuit exposes no input or output pins. Interaction takes place throug
 | :--- | :--- |
 | `PC` register, adders, and multiplexers | Store the instruction address and select the next address. |
 | [Instruction memory](../../componentes/memInstrucoes/README.md) | Supplies the instruction addressed by PC. |
-| [Decoder](../../componentes/decodificador/README-en.md) | Extracts `opcode`, `rd`, `rs1`, `rs2`, `funct3`, `funct7` and reconstructs the immediate. |
+| [Decoder](../../componentes/decodificador/README.md) | Extracts `opcode`, `rd`, `rs1`, `rs2`, `funct3`, `funct7` and reconstructs the immediate. |
 | [Main control unit](../../componentes/ucPrincipal/README-en.md) | Generates write, memory, operand, and next-PC controls. |
 | [Register file](../../componentes/bancoRegistradores/README-en.md) | Reads two operands and receives the result for `rd`; `x0` remains zero. |
-| [ALU control](../../componentes/ucULA/README-en.md) and [ALU](../../componentes/ULA/README-en.md) | Select and perform arithmetic, logic, shifts, and comparisons. |
+| [ALU control](../../componentes/ucULA/README.md) and [ALU](../../componentes/ULA/README-en.md) | Select and perform arithmetic, logic, shifts, and comparisons. |
 | [Branch control](../../componentes/ucDesvio/README-en.md) | Interprets the comparison result to generate `BranchSrc`. |
 | [Address control](../../componentes/ucEnderecamento/README.md) and [data memory](../../componentes/memDados/README.md) | Handle addresses, access size, byte selection, and read extension. |
 | [Cycle counter](../../componentes/contadorCiclos/README-en.md) | Counts rising clock edges while `Stop = 0`. |

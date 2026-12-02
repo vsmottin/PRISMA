@@ -16,10 +16,10 @@ El circuito principal no expone pines de entrada o salida. La interacción se re
 | :--- | :--- |
 | Registro `PC`, sumadores y multiplexores | Guardan la dirección de la instrucción y seleccionan la siguiente. |
 | [Memoria de instrucciones](../../componentes/memInstrucoes/README.md) | Entrega la instrucción indicada por PC. |
-| [Decodificador](../../componentes/decodificador/README-es.md) | Separa `opcode`, `rd`, `rs1`, `rs2`, `funct3`, `funct7` y reconstruye el inmediato. |
+| [Decodificador](../../componentes/decodificador/README.md) | Separa `opcode`, `rd`, `rs1`, `rs2`, `funct3`, `funct7` y reconstruye el inmediato. |
 | [Control principal](../../componentes/ucPrincipal/README-es.md) | Genera los controles de escritura, memoria, operandos y siguiente PC. |
 | [Banco de registros](../../componentes/bancoRegistradores/README-es.md) | Lee dos operandos y recibe el resultado destinado a `rd`; `x0` permanece a cero. |
-| [Control de la ULA](../../componentes/ucULA/README-es.md) y [ULA](../../componentes/ULA/README-es.md) | Seleccionan y ejecutan aritmética, lógica, desplazamientos y comparaciones. |
+| [Control de la ULA](../../componentes/ucULA/README.md) y [ULA](../../componentes/ULA/README-es.md) | Seleccionan y ejecutan aritmética, lógica, desplazamientos y comparaciones. |
 | [Control de saltos condicionales](../../componentes/ucDesvio/README-es.md) | Interpreta la comparación para generar `BranchSrc`. |
 | [Control de direccionamiento](../../componentes/ucEnderecamento/README.md) y [memoria de datos](../../componentes/memDados/README.md) | Tratan dirección, tamaño, selección de bytes y extensión de lecturas. |
 | [Contador de ciclos](../../componentes/contadorCiclos/README-es.md) | Cuenta los flancos ascendentes mientras `Stop = 0`. |
