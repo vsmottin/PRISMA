@@ -41,8 +41,8 @@ The stage with the most components: it decodes the instruction, reads operands a
 - **[Decoder](../../componentes/decodificador/) and [register file](../../componentes/bancoRegistradores/)** &mdash; extract instruction fields and read operands.
 - **[Control unit](../../componentes/ucPrincipal/control_unit_bubble.circ)** &mdash; generates execution controls and `read_rs1`/`read_rs2`, which indicate which registers the instruction actually reads.
 - **[Branch mini-ALU `idULA`](../../componentes/pipelineComponentes/idULA/) and [branch control](../../componentes/ucDesvio/)** &mdash; compare operands to decide conditional branches. The branch or `jal` target is `PC_ID + imm_ID`.
-- **[Hazard detection unit](../../componentes/pipelineComponentes/hazard_detection_unit/hazard_detection_unit.circ)** &mdash; compares ID source registers with EX and MEM destination registers and generates stall and flush signals.
-- **[ID/EX register with bubbles](../../componentes/estagiosPipeline/ID_EX_stage_bubble/ID_EX_stage_bubble.circ)** &mdash; receives `Bubble_ID`, selecting neutral data and controls for the next falling edge.
+- **[Hazard detection unit](../../componentes/pipelineComponentes/hazard_detection_unit/README-en.md)** &mdash; compares ID source registers with EX and MEM destination registers and generates stall and flush signals.
+- **[ID/EX register with bubbles](../../componentes/estagiosPipeline/ID_EX_stage_bubble/README-en.md)** &mdash; receives `Bubble_ID`, selecting neutral data and controls for the next falling edge.
 
 The `read_rs1` and `read_rs2` signals prevent false dependencies on immediate bits and are enabled according to the table below:
 

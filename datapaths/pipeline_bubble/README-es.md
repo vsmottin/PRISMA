@@ -41,8 +41,8 @@ La etapa con más componentes: decodifica la instrucción, lee los operandos y d
 - **[Decodificador](../../componentes/decodificador/) y [banco de registros](../../componentes/bancoRegistradores/)** &mdash; extraen los campos de la instrucción y leen los operandos.
 - **[Unidad de control](../../componentes/ucPrincipal/control_unit_bubble.circ)** &mdash; genera los controles de ejecución y `read_rs1`/`read_rs2`, que indican qué registros lee realmente la instrucción.
 - **[Mini-ALU `idULA`](../../componentes/pipelineComponentes/idULA/) y [control de bifurcaciones](../../componentes/ucDesvio/)** &mdash; comparan los operandos para decidir las bifurcaciones condicionales. El destino de la bifurcación o de `jal` es `PC_ID + imm_ID`.
-- **[Unidad de detección de riesgos](../../componentes/pipelineComponentes/hazard_detection_unit/hazard_detection_unit.circ)** &mdash; compara los registros fuente de ID con los registros destino de EX y MEM y genera las señales de pausa y descarte.
-- **[Registro `ID/EX` con burbujas](../../componentes/estagiosPipeline/ID_EX_stage_bubble/ID_EX_stage_bubble.circ)** &mdash; recibe `Bubble_ID`, seleccionando datos y controles neutros para el siguiente flanco de bajada.
+- **[Unidad de detección de riesgos](../../componentes/pipelineComponentes/hazard_detection_unit/README-es.md)** &mdash; compara los registros fuente de ID con los registros destino de EX y MEM y genera las señales de pausa y descarte.
+- **[Registro `ID/EX` con burbujas](../../componentes/estagiosPipeline/ID_EX_stage_bubble/README-es.md)** &mdash; recibe `Bubble_ID`, seleccionando datos y controles neutros para el siguiente flanco de bajada.
 
 Las señales `read_rs1` y `read_rs2` evitan dependencias falsas con bits del inmediato y se activan según la siguiente tabla:
 

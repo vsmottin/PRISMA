@@ -1,10 +1,12 @@
+Português | [Español](README-es.md) | [English](README-en.md)
+
 # Unidade de Detecção de Conflitos (ucConflitos)
 
 ![Circuito da ucConflitos](ucConflitos_imagem.png)
 
 A Unidade de Detecção de Conflitos (`ucConflitos`) é a _hazard detection unit_ descrita por Patterson e Hennessy, na versão que trabalha junto com a [Unidade de Encaminhamento](../ucEncaminhamento/) no [`pipelineEncaminhamentoBolhas`](../../../datapaths/pipelineEncaminhamentoBolhas/). Ela pausa o _pipeline_ (insere uma bolha) **somente** quando o valor de que a instrução no ID precisa ainda não foi calculado em nenhum estágio, ou seja, quando o encaminhamento não consegue resolver o conflito. Também gera os sinais que descartam e redirecionam as instruções nos desvios e saltos.
 
-Ela deriva da [`hazard_detection_unit`](../hazard_detection_unit/hazard_detection_unit.circ) do [`pipeline_bubble`](../../../datapaths/pipeline_bubble/). Aquele _datapath_ não tem encaminhamento, então a unidade dele pausa em **toda** dependência com uma instrução no EX ou no MEM. Aqui a pausa fica restrita aos três casos que o encaminhamento não cobre. A parte de desvios (`Redirect_ID`, `Flush_IF` e `Bubble_ID`) é a mesma.
+Ela deriva da [`hazard_detection_unit`](../hazard_detection_unit/README.md) do [`pipeline_bubble`](../../../datapaths/pipeline_bubble/). Aquele _datapath_ não tem encaminhamento, então a unidade dele pausa em **toda** dependência com uma instrução no EX ou no MEM. Aqui a pausa fica restrita aos três casos que o encaminhamento não cobre. A parte de desvios (`Redirect_ID`, `Flush_IF` e `Bubble_ID`) é a mesma.
 
 <br>
 
