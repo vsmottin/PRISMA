@@ -1,6 +1,6 @@
 Português | [Español](README-es.md) | [English](README-en.md)
 
-# Caminho de Dados Monociclo
+# Datapath - Monociclo
 
 ![Circuito do monociclo](monociclo_imagem.png)
 

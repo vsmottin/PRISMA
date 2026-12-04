@@ -2,145 +2,133 @@
 
 # Datapath - Pipeline with automatic bubbles
 
-![Pipeline datapath with automatic bubbles](pipeline_bubble_imagem.png)
+![Pipeline datapath with automatic bubbles](pipeline_bubble_image.png)
 
-RISC-V processor implementation with a **5-stage pipeline** and **hardware data hazard detection**. As in the [simple pipeline](../pipeline/README.md), multiple instructions execute simultaneously. When an operand is not yet available, the circuit stalls instruction fetch and decode and inserts bubbles automatically.
+This **RISC-V** processor divides execution into five stages. While one instruction performs a calculation, another can read registers and a third can be fetched from memory.
 
-This circuit **does not implement _forwarding_**: a dependent instruction waits for the result to be written to the register file, and instructions on the wrong path are discarded after branches and jumps.
+If an instruction needs a result that has not been written yet, the circuit waits automatically. It also uses static branch prediction to choose which instruction to fetch before the comparison result is known.
 
-<br>
-
-## Stage overview
-
-| Stage | Name | Function | Output register |
-| :---: | :--- | :--- | :---: |
-| **IF** | _Instruction Fetch_ | Fetches the instruction from memory and calculates the next `PC`. | `IF/ID` |
-| **ID** | _Instruction Decode_ | Decodes, reads the register file and resolves branches. | `ID/EX` |
-| **EX** | _Execute_ | Performs the ALU operation (arithmetic, address calculation, `jalr` target). | `EX/MEM` |
-| **MEM** | _Memory_ | Accesses data memory (`lw`/`sw` and variants). | `MEM/WB` |
-| **WB** | _Write-Back_ | Writes the result back to the register file. | &mdash; |
+This version has no _forwarding_: results must reach the register file before another instruction can use them.
 
 <br>
 
-## IF stage - Instruction fetch
+## The path of an instruction
 
-Fetches the instruction addressed by the `PC` and determines the address of the next instruction.
+| Stage | What it does | Main components |
+| :---: | :--- | :--- |
+| **IF - Fetch** | Reads the instruction and chooses the next address. | PC, instruction memory and branch predictor. |
+| **ID - Decode** | Identifies the operation, reads operands and checks branches and dependencies. | Decoder, register file and control units. |
+| **EX - Execute** | Performs the instruction's calculation or computes an address. | ALU and its input selectors. |
+| **MEM - Memory** | Reads or writes data when the instruction requires it. | Data memory and addressing control. |
+| **WB - Write-back** | Writes the result to the destination register. | Result-selection MUXes and register file. |
 
-- **`PC` and [instruction memory](../../componentes/memInstrucoes/)** &mdash; provide the current instruction and the sequential address `PC + 4`.
-- **Next-`PC` multiplexers** &mdash; select the sequential address, `PC_ID + imm_ID` through `Redirect_ID`, or the `jalr` target calculated in EX. `jalr` takes priority, and its address is masked with `0xFFFFFFFE` to clear the least significant bit.
-- **[IF/ID register](../../componentes/estagiosPipeline/estagioIF_ID/)** &mdash; stores the instruction, `PC` and `PC + 4`. When `Flush_IF = 1`, the incoming instruction is replaced with `0x00000013` (`nop`).
+The **`IF/ID`, `ID/EX`, `EX/MEM` and `MEM/WB`** registers sit between the stages. They hold each instruction's data and controls for the next stage.
 
-The `PC` and `IF/ID` use the enable condition `NOT Stall OR Jalr_EX`: they remain frozen during a dependency but can advance to apply a `jalr` in EX. The [cycle counter](../../componentes/contadorCiclos/) keeps counting during the wait.
+### IF: fetch and predict
 
-<br>
+The **PC** points to the instruction that [instruction memory](../../componentes/memInstrucoes/) should provide. An adder calculates `PC + 4`, the next sequential address. If the [static predictor](../../componentes/pipelineComponentes/static_branch_predictor/README-en.md) predicts a branch taken, another adder calculates its target: `PC + Imm_B`.
 
-## ID stage - Decode and control
+The `IF/ID` register holds the instruction, its PC and its `PC + 4`.
 
-The stage with the most components: it decodes the instruction, reads operands and decides branches.
+### ID: understand the instruction and check the data
 
-- **[Decoder](../../componentes/decodificador/) and [register file](../../componentes/bancoRegistradores/)** &mdash; extract instruction fields and read operands.
-- **[Control unit](../../componentes/ucPrincipal/control_unit_bubble.circ)** &mdash; generates execution controls and `read_rs1`/`read_rs2`, which indicate which registers the instruction actually reads.
-- **[Branch mini-ALU `idULA`](../../componentes/pipelineComponentes/idULA/) and [branch control](../../componentes/ucDesvio/)** &mdash; compare operands to decide conditional branches. The branch or `jal` target is `PC_ID + imm_ID`.
-- **[Hazard detection unit](../../componentes/pipelineComponentes/hazard_detection_unit/README-en.md)** &mdash; compares ID source registers with EX and MEM destination registers and generates stall and flush signals.
-- **[ID/EX register with bubbles](../../componentes/estagiosPipeline/ID_EX_stage_bubble/README-en.md)** &mdash; receives `Bubble_ID`, selecting neutral data and controls for the next falling edge.
+The [decoder](../../componentes/decodificador/) identifies the instruction fields and assembles its immediate. The [register file](../../componentes/bancoRegistradores/) provides the operands, and the [control unit](../../componentes/ucPrincipal/control_unit_bubble.circ) determines how to execute the operation.
 
-The `read_rs1` and `read_rs2` signals prevent false dependencies on immediate bits and are enabled according to the table below:
+The [hazard detection unit](../../componentes/pipelineComponentes/hazard_detection_unit/README-en.md) checks whether the instruction must wait for data. For branches, the [mini-ALU `idULA`](../../componentes/pipelineComponentes/idULA/) and [branch control](../../componentes/ucDesvio/) evaluate the actual condition.
 
-| Class | `read_rs1` | `read_rs2` |
-| :--- | :---: | :---: |
-| R-type arithmetic/logic | 1 | 1 |
-| I-type arithmetic/logic, _loads_ and `jalr` | 1 | 0 |
-| _Stores_ and conditional branches | 1 | 1 |
-| `lui`, `auipc` and `jal` | 0 | 0 |
+### EX: calculate
 
-<br>
+The [ALU](../../componentes/ULA/) performs calculations, logical operations and memory address calculations, as directed by [ALU control](../../componentes/ucULA/). Its MUXes select registers, the immediate, the PC for `auipc` or zero for `lui`.
 
-## EX stage - Execution
+For `jalr`, it calculates `rs1 + immediate`. The circuit clears the least significant bit before using the result as the target.
 
-Performs the main arithmetic/logic operation.
+### MEM: access data
 
-- **Operand multiplexers** &mdash; select ALU inputs `A` and `B`:
-  - `A`: `rs1`, the `PC` (for `auipc`), or `0` (for `lui`).
-  - `B`: `rs2` or the immediate (`IMM`), according to `ALUSrcB`.
-- **[ALU](../../componentes/ULA/)** &mdash; performs the operation (addition, subtraction, logic, shifts, comparisons) and calculates _load_/_store_ addresses and the `jalr` target (`rs1 + imm`).
-- **[ALU control (`ucULA`)](../../componentes/ucULA/)** &mdash; decodes `ALUOp`, `opcode`, `funct3` and `funct7` into the 3-bit `ALUControl` (following the `funct3` encoding) and two additional ALU selectors: `subSeletor` (`add`/`sub`) and `sraiSeletor` (`srl`/`sra`).
+[Data memory](../../componentes/memDados/) uses the address calculated in EX. An instruction such as `lw` reads a value; one such as `sw` writes the data from `rs2`.
 
-<br>
+[Addressing control](../../componentes/ucEnderecamento/) supports accesses of 1, 2 or 4 bytes and selects sign extension for reads.
 
-## MEM stage - Memory access
+### WB: store the result
 
-Executes _load_ and _store_ instructions.
+The `MemToReg` MUX selects between the ALU result and the data read from memory. For `jal` and `jalr`, the `Jump` MUX selects **the instruction's own PC + 4**, which becomes the return address.
 
-- **[Data memory](../../componentes/memDados/)** &mdash; uses the ALU result as the address (`end.`) and `rs2` as the data to write (`ED`). Supports _byte_, _halfword_ and _word_ accesses, with signed or unsigned reads.
-- **[Addressing control (`ucEnderecamento`)](../../componentes/ucEnderecamento/)** &mdash; generates `byteEnable`, `size`, `offset` and `unsigned` from `funct3` and the address, supporting `sb`/`sh`/`sw` and `lb`/`lh`/`lw`/`lbu`/`lhu`.
-- The memory write clock is also blocked by `Stop`.
+`RegWrite` enables writing this value to the destination register.
 
 <br>
 
-## WB stage - Register write-back
+## Why insert bubbles?
 
-Selects the value returned to the register file.
-
-- **`MemToReg` multiplexer** &mdash; chooses between the ALU result and the data read from memory (`LD`).
-- **`Jump` multiplexer** &mdash; selects `PC + 4` as the return address for `jal`/`jalr`.
-- The final value goes to `wd`, with `rd` as the write address and `RegWrite` as the enable signal.
-
-<br>
-
-## `Stop` signal
-
-The control unit generates `Stop` when it encounters an unrecognized `opcode`, such as `0xFFFFFFFF`. This signal blocks the clock of the `PC` (`CLK OR Stop`), data memory and counter (`CLK AND NOT Stop`).
-
-> [!IMPORTANT]
-> `Stop` does not block the pipeline registers or the register file. Allow enough cycles for the last operations to finish before the end marker, especially memory writes.
-
-<br>
-
-## Dependencies and automatic bubbles
-
-A dependency exists when an instruction in EX or MEM will write a register other than `x0` that the instruction in ID needs to read. In this case, **`Stall = 1`**:
-
-1. The `PC` and `IF/ID` retain their values.
-2. `Bubble_ID` inserts a bubble into `ID/EX`, disabling writes and jumps.
-3. EX, MEM and WB keep advancing until the result is available in the register file.
-
-For example, this sequence produces two bubbles between the instructions:
+Consider these instructions:
 
 ```asm
 addi x1, x0, 5
 add  x2, x1, x1
 ```
 
-The `add` remains in ID while the `addi` passes through EX and MEM. When the `addi` reaches WB, it writes `x1` and allows the `add` to advance with the updated value. The same applies to a _load_ immediately followed by a dependent instruction.
+The `add` needs the new value of `x1`, but the `addi` has not written it yet. Without forwarding, the circuit holds the `add` in ID and waits.
 
-> [!NOTE]
-> `Flush_IF` replaces the IF instruction with a `nop`. `Bubble_ID` selects neutral data and controls in `ID/EX`, with `opcode = 0x13` and write and jump signals disabled.
+During the wait:
+
+1. **PC and `IF/ID` remain frozen**, preserving the instructions in IF and ID.
+2. The [`ID/EX`](../../componentes/estagiosPipeline/ID_EX_stage_bubble/README-en.md) register receives a **bubble**: controls that do not write registers, write memory or trigger jumps.
+3. Older instructions keep advancing through EX, MEM and WB.
+
+In this example, **two bubbles** are inserted. When the `addi` reaches WB and writes `x1`, the `add` can advance with the correct operands. The same happens when a _load_ is immediately followed by an instruction that uses its result.
+
+The unit considers only registers that are actually read (`read_rs1` and `read_rs2`) and ignores writes to `x0`. This avoids unnecessary stalls.
 
 <br>
 
-## Branches and jumps
+## How are branches predicted and corrected?
 
-The signals below control stalls, redirection and instruction flushing in the circuit.
+The predictor uses the **BTFNT** rule:
 
-```text
-Redirect_ID = PCSrc_ID AND NOT Stall AND NOT Jalr_EX
-Flush_IF    = Redirect_ID OR Jalr_EX
-Bubble_ID   = Stall OR Jalr_EX
-```
+- **Backward branch:** predicts taken, as commonly happens in loop iterations.
+- **Forward branch:** predicts that execution will continue at `PC + 4`.
 
-| Situation | Behavior |
+**IF makes the prediction; ID checks whether it was correct.** In ID, an AND gate combines the immediate's sign with the conditional-branch indicator to reconstruct the prediction. The XOR gate compares this prediction with the control unit's actual decision.
+
+If the prediction is correct, the fetched instruction is kept. If it is wrong, the circuit corrects the PC and replaces the wrong-path instruction with a `nop`.
+
+For example, when exiting a loop, a backward branch may have been predicted taken. If the condition is false, the processor discards the instruction fetched at the target and returns to **that branch's PC + 4**, available as `PCplus4_ID`.
+
+| Situation | What happens |
 | :--- | :--- |
-| Branch not taken | Continues at `PC + 4`, without flushing. |
-| Taken branch or `jal` in ID | Redirects to `PC_ID + imm_ID` and flushes IF: **1 bubble**. |
-| Branch with pending operands | Waits in ID until the dependency is resolved. |
-| `jalr` in EX | Redirects to the ALU target and flushes IF and ID: **2 bubbles**, plus any data stalls. |
+| Correct prediction | Keeps the fetched instruction, with **no control bubble**. |
+| Incorrect prediction | Corrects the PC and discards IF: **1 bubble**. |
+| Branch waiting for an operand | Waits in ID; prediction does not remove the data dependency. |
+| `jal` in ID | Redirects to `PC_ID + immediate` and discards IF: **1 bubble**. |
+| `jalr` in EX | Uses the target calculated by the ALU and discards IF and ID: **2 bubbles**. |
 
-A `jalr` in EX takes priority over redirection in ID and over `Stall`.
+The control bubbles in the table can add to data stalls. This predictor does not predict `jal` or `jalr`.
+
+### What selects the next PC?
+
+The three MUXes to the left of PC work in sequence:
+
+1. The first selects ID's correct address: `PCplus4_ID` or the target calculated by the ID adder. Its selector is `PCSrc_ID`, from the control unit.
+2. The second applies this address when `Redirect_ID = 1`. Otherwise, it keeps the address predicted in IF.
+3. The third gives priority to the `jalr` in EX, because it is older than the instructions in ID and IF.
+
+The XOR output feeds the hazard unit's pin named `PCSrc_ID`. **At this pin, it is a redirection request**, accepted only when there is no `Stall` and no `jalr` in EX. This path also handles `jal`.
 
 <br>
 
-## Pipeline registers and clock
+## Stall and flush signals
 
-The `IF/ID`, `ID/EX`, `EX/MEM` and `MEM/WB` registers carry the data and controls needed by the following stages.
+| Signal | Purpose |
+| :--- | :--- |
+| `Stall` | Holds PC and `IF/ID` while an operand is unavailable. |
+| `Redirect_ID` | Allows the PC correction or ID's `jal` jump. |
+| `Flush_IF` | Replaces the instruction entering `IF/ID` with `0x00000013` (`nop`). |
+| `Bubble_ID` | Places neutral controls in `ID/EX`. |
 
-The `PC` and pipeline registers capture values on the **falling edge**; the register file and data memory write on the **rising edge**. This lets WB write a value before ID captures it in the same cycle. For more information, see [clock edges in the simple pipeline](../pipeline/README.md#bordas-de-clock).
+**Stalling preserves an instruction to execute later; flushing discards a wrong-path instruction.** During a stall, older instructions keep advancing. A `jalr` in EX can allow PC to update even during `Stall`.
+
+<br>
+
+## Clock and program termination
+
+PC and the pipeline registers capture values on the **falling edge**. The register file and data memory write on the **rising edge**. This lets WB write a result before ID captures it in the same cycle.
+
+The control unit activates `Stop` when it encounters an unrecognized `opcode`, as in the `0xFFFFFFFF` marker. This stops PC updates, memory writes and the cycle counter.
