@@ -1,6 +1,6 @@
 [Português](README.md) | [Español](README-es.md) | English
 
-# Single-Cycle Datapath
+# Datapath - Single-Cycle 
 
 ![Single-cycle circuit](monociclo_imagem.png)
 

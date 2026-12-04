@@ -2,146 +2,133 @@ Português | [Español](README-es.md) | [English](README-en.md)
 
 # Datapath - Pipeline com bolhas automáticas
 
-![Datapath do pipeline com bolhas automáticas](pipeline_bubble_imagem.png)
+![Datapath do pipeline com bolhas automáticas](pipeline_bubble_image.png)
 
-Implementação do processador RISC-V com **pipeline de 5 estágios** e **detecção de conflitos de dados em hardware**. Como no [pipeline simples](../pipeline/README.md), várias instruções executam simultaneamente. Quando um operando ainda não está disponível, o circuito pausa a busca e a decodificação e insere bolhas automaticamente.
+Este processador **RISC-V** divide a execução em cinco estágios. Enquanto uma instrução faz um cálculo, outra pode ler registradores e uma terceira pode ser buscada na memória.
 
-Esta versão do circuito **não possui _forwarding_**: a instrução dependente aguarda a escrita do resultado no banco de registradores e instruções do caminho incorreto são descartadas após desvios e saltos.
+Se uma instrução precisa de um resultado que ainda não foi gravado, o circuito espera automaticamente. Ele também usa predição estática de desvios para escolher qual instrução buscar antes de conhecer o resultado da comparação.
 
-<br>
-
-## Visão geral dos estágios
-
-| Estágio | Nome | Função | Registrador de saída |
-| :---: | :--- | :--- | :---: |
-| **IF** | _Instruction Fetch_ | Busca a instrução na memória e calcula o próximo `PC`. | `IF/ID` |
-| **ID** | _Instruction Decode_ | Decodifica, lê o banco de registradores e resolve os desvios. | `ID/EX` |
-| **EX** | _Execute_ | Executa a operação na ULA (aritmética, endereço, alvo do `jalr`). | `EX/MEM` |
-| **MEM** | _Memory_ | Acessa a memória de dados (`lw`/`sw` e variantes). | `MEM/WB` |
-| **WB** | _Write-Back_ | Escreve o resultado de volta no banco de registradores. | &mdash; |
+Esta versão não possui _forwarding_ (encaminhamento): os resultados precisam chegar ao banco de registradores antes de serem usados por outra instrução.
 
 <br>
 
-## Estágio IF - Busca da instrução
+## O caminho de uma instrução
 
-Responsável por buscar a instrução apontada pelo `PC` e determinar o endereço da próxima.
+| Estágio | O que faz | Principais componentes |
+| :---: | :--- | :--- |
+| **IF - Busca** | Lê a instrução e escolhe o próximo endereço. | PC, memória de instruções e preditor de desvios. |
+| **ID - Decodificação** | Identifica a operação, lê os operandos e verifica desvios e dependências. | Decodificador, banco de registradores e unidades de controle. |
+| **EX - Execução** | Faz o cálculo da instrução ou de um endereço. | ULA e seus seletores de entrada. |
+| **MEM - Memória** | Lê ou grava dados, quando a instrução pede. | Memória de dados e controle de endereçamento. |
+| **WB - Escrita do resultado** | Grava o resultado no registrador de destino. | MUXes de seleção do resultado e banco de registradores. |
 
-- **`PC` e [memória de instruções](../../componentes/memInstrucoes/)** &mdash; fornecem a instrução atual e o endereço sequencial `PC + 4`.
-- **MUXes do próximo `PC`** &mdash; selecionam o endereço sequencial, `PC_ID + imm_ID` pelo sinal `Redirect_ID` ou o alvo de `jalr` calculado em EX. O `jalr` tem prioridade e seu endereço recebe a máscara `0xFFFFFFFE`, zerando o bit menos significativo.
-- **[Registrador `IF/ID`](../../componentes/estagiosPipeline/estagioIF_ID/)** &mdash; guarda instrução, `PC` e `PC + 4`. Quando `Flush_IF = 1`, a instrução recebida é substituída por `0x00000013` (`nop`).
+Entre os estágios ficam os registradores **`IF/ID`, `ID/EX`, `EX/MEM` e `MEM/WB`**. Eles guardam os dados e controles de cada instrução para o estágio seguinte.
 
-O `PC` e o `IF/ID` usam a habilitação `NOT Stall OR Jalr_EX`: ficam congelados durante uma dependência, mas podem avançar para aplicar um `jalr` em EX. O [contador de ciclos](../../componentes/contadorCiclos/) continua contando durante a espera.
+### IF: buscar e prever
 
-<br>
+O **PC** aponta a instrução que a [memória de instruções](../../componentes/memInstrucoes/) deve entregar. Um somador calcula `PC + 4`, o próximo endereço em sequência. Se o [preditor estático](../../componentes/pipelineComponentes/static_branch_predictor/README.md) prever um desvio como tomado, outro somador calcula seu destino: `PC + Imm_B`.
 
-## Estágio ID - Decodificação e controle
+O registrador `IF/ID` guarda a instrução, seu PC e seu `PC + 4`.
 
-O estágio mais denso: decodifica a instrução, lê os operandos e decide os desvios.
+### ID: entender a instrução e conferir os dados
 
-- **[Decodificador](../../componentes/decodificador/) e [banco de registradores](../../componentes/bancoRegistradores/)** &mdash; extraem os campos da instrução e leem os operandos.
-- **[Unidade de controle](../../componentes/ucPrincipal/control_unit_bubble.circ)** &mdash; gera os controles de execução e `read_rs1`/`read_rs2`, que indicam quais registradores a instrução realmente lê.
-- **[Mini-ULA `idULA`](../../componentes/pipelineComponentes/idULA/) e [controle de desvio](../../componentes/ucDesvio/)** &mdash; comparam os operandos para decidir os desvios condicionais. O destino do desvio ou de `jal` é `PC_ID + imm_ID`.
-- **[Unidade de detecção de _hazards_](../../componentes/pipelineComponentes/hazard_detection_unit/README.md)** &mdash; compara as fontes de ID com os destinos de EX e MEM e gera os sinais de pausa e descarte.
-- **[Registrador `ID/EX` com bolhas](../../componentes/estagiosPipeline/ID_EX_stage_bubble/README.md)** &mdash; recebe `Bubble_ID`, selecionando dados e controles neutros para a próxima borda de descida.
+O [decodificador](../../componentes/decodificador/) identifica os campos da instrução e monta seu imediato. O [banco de registradores](../../componentes/bancoRegistradores/) fornece os operandos, e a [unidade de controle](../../componentes/ucPrincipal/control_unit_bubble.circ) define como executar a operação.
 
-Os sinais `read_rs1` e `read_rs2` são usados para evitar dependências falsas com bits de imediato, sendo ativados de acordo com a tabela abaixo:
+A [unidade de conflitos](../../componentes/pipelineComponentes/hazard_detection_unit/README.md) verifica se é preciso esperar por dados. Para desvios, a [mini-ULA `idULA`](../../componentes/pipelineComponentes/idULA/) e o [controle de desvio](../../componentes/ucDesvio/) conferem a condição real.
 
-| Classe | `read_rs1` | `read_rs2` |
-| :--- | :---: | :---: |
-| Aritmética/lógica tipo R | 1 | 1 |
-| Aritmética/lógica tipo I, _loads_ e `jalr` | 1 | 0 |
-| _Stores_ e desvios condicionais | 1 | 1 |
-| `lui`, `auipc` e `jal` | 0 | 0 |
+### EX: calcular
 
-<br>
+A [ULA](../../componentes/ULA/) faz cálculos, operações lógicas e endereços de memória, conforme o [controle da ULA](../../componentes/ucULA/). Seus MUXes escolhem registradores, imediato, PC para `auipc` ou zero para `lui`.
 
-## Estágio EX - Execução
+Para `jalr`, calcula `rs1 + imediato`. O circuito zera o bit menos significativo antes de usar o resultado como destino.
 
-Realiza a operação aritmética/lógica principal.
+### MEM: acessar os dados
 
-- **MUXes de operando** &mdash; selecionam as entradas `A` e `B` da ULA:
-  - `A`: `rs1`, ou o `PC` (para `auipc`), ou `0` (para `lui`).
-  - `B`: `rs2` ou o imediato (`IMM`), conforme o sinal `ALUSrcB`.
-- **[ULA](../../componentes/ULA/)** &mdash; executa a operação (soma, subtração, lógicas, deslocamentos, comparações) e calcula endereços de `load`/`store` e o alvo do `jalr` (`rs1 + imm`).
-- **[Controle da ULA (`ucULA`)](../../componentes/ucULA/)** &mdash; decodifica `ALUOp`, `opcode`, `funct3` e `funct7` no `ALUControl` de 3 bits (na ordem do `funct3`) e nos dois seletores de desempate da ULA, `subSeletor` (`add`/`sub`) e `sraiSeletor` (`srl`/`sra`).
+A [memória de dados](../../componentes/memDados/) usa o endereço calculado em EX. Uma instrução como `lw` lê um valor, uma como `sw` grava o dado vindo de `rs2`.
 
-<br>
+O [controle de endereçamento](../../componentes/ucEnderecamento/) permite acessos de 1, 2 ou 4 bytes e seleciona a extensão de sinal nas leituras.
 
-## Estágio MEM - Acesso à Memória
+### WB: guardar o resultado
 
-Executa as instruções de `load` e `store`.
+O MUX `MemToReg` escolhe entre o resultado da ULA e o dado lido da memória. Para `jal` e `jalr`, o MUX `Jump` escolhe o **PC + 4 da própria instrução**, que será o endereço de retorno.
 
-- **[Memória de Dados](../../componentes/memDados/)** &mdash; usa o resultado da ULA como endereço (`end.`) e `rs2` como dado a gravar (`ED`). Suporta acessos de _byte_, _half_ e _word_, com/sem sinal.
-- **[Controle de endereçamento (`ucEnderecamento`)](../../componentes/ucEnderecamento/)** &mdash; a partir de `funct3` e do endereço, gera `byteEnable`, `size`, `offset` e `unsigned`, permitindo `sb`/`sh`/`sw` e `lb`/`lh`/`lw`/`lbu`/`lhu`.
-- O _clock_ de escrita da memória também é interrompido pelo `Stop`.
+`RegWrite` habilita a gravação desse valor no registrador de destino.
 
 <br>
 
-## Estágio WB - Escrita no Registrador
+## Por que inserir bolhas?
 
-Decide qual valor volta ao banco de registradores.
-
-- **MUX `MemToReg`** &mdash; escolhe entre o resultado da ULA e o dado lido da memória (`LD`).
-- **MUX `Jump`** &mdash; sobrepõe com `PC + 4` (endereço de retorno de `jal`/`jalr`).
-- O valor final entra em `wd`, com `rd` como endereço de escrita e `RegWrite`
-  como habilitação.
-
-<br>
-
-## Sinal `Stop`
-
-A unidade de controle gera `Stop` ao encontrar um `opcode` não reconhecido, como `0xFFFFFFFF`. O sinal bloqueia o _clock_ do `PC` (`CLK OR Stop`), da memória de dados e do contador (`CLK AND NOT Stop`).
-
-> [!IMPORTANT]
-> `Stop` não bloqueia os registradores de estágio nem o banco de registradores. Deixe ciclos para as últimas operações concluírem antes do marcador de fim, especialmente para escritas na memória.
-
-<br>
-
-## Dependências e bolhas automáticas
-
-Há dependência quando uma instrução em EX ou MEM vai escrever um registrador diferente de `x0` que a instrução em ID precisa ler. Nesse caso, **`Stall = 1`**:
-
-1. O `PC` e o `IF/ID` mantêm seus valores.
-2. `Bubble_ID` insere uma bolha no `ID/EX`, desativando escritas e saltos.
-3. EX, MEM e WB continuam avançando até o resultado estar disponível no banco.
-
-Por exemplo, esta sequência gera duas bolhas entre as instruções:
+Considere estas instruções:
 
 ```asm
 addi x1, x0, 5
 add  x2, x1, x1
 ```
 
-A `add` permanece em ID enquanto a `addi` passa por EX e MEM. Quando a `addi` chega a WB, escreve `x1` e permite que a `add` avance com o valor atualizado. O mesmo ocorre com um _load_ seguido imediatamente por uma instrução dependente.
+A `add` precisa do novo valor de `x1`, mas a `addi` ainda não o gravou. Como não há encaminhamento, o circuito mantém a `add` em ID e espera.
 
-> [!NOTE]
-> `Flush_IF` substitui a instrução de IF por um `nop`. `Bubble_ID` seleciona dados e controles neutros no `ID/EX`, com `opcode = 0x13` e sinais de escrita e salto desativados.
+Durante a espera:
+
+1. **PC e `IF/ID` ficam parados**, preservando as instruções em IF e ID.
+2. O registrador [`ID/EX`](../../componentes/estagiosPipeline/ID_EX_stage_bubble/README.md) recebe uma **bolha**: controles que não escrevem registradores, não gravam memória e não provocam saltos.
+3. As instruções mais antigas continuam passando por EX, MEM e WB.
+
+Neste exemplo, são inseridas **duas bolhas**. Quando a `addi` chega a WB e grava `x1`, a `add` pode avançar com os operandos corretos. O mesmo ocorre com um _load_ seguido imediatamente por uma instrução que usa seu resultado.
+
+A unidade considera apenas os registradores realmente lidos (`read_rs1` e `read_rs2`) e ignora escritas em `x0`. Isso evita pausas desnecessárias.
 
 <br>
 
-## Desvios e saltos
+## Como os desvios são previstos e corrigidos?
 
-Os sinais descritos abaixo são utilizados para determinação de conflitos, pausas e descartes no circuito.
+O preditor usa a regra **BTFNT**:
 
-```text
-Redirect_ID = PCSrc_ID AND NOT Stall AND NOT Jalr_EX
-Flush_IF    = Redirect_ID OR Jalr_EX
-Bubble_ID   = Stall OR Jalr_EX
-```
+- **Desvio para trás:** prevê que será tomado, como costuma acontecer nas repetições de um laço.
+- **Desvio para frente:** prevê que a execução seguirá em `PC + 4`.
 
-| Situação | Comportamento |
+**IF faz a previsão, ID verifica se ela estava certa.** Em ID, uma AND combina o sinal do imediato com a indicação de desvio condicional para reconstruir a previsão. A XOR compara essa previsão com a decisão real da unidade de controle.
+
+Se a previsão estiver correta, a instrução buscada é mantida. Se estiver errada, o circuito corrige o PC e substitui a instrução do caminho errado por um `nop`.
+
+Por exemplo, na saída de um laço, um desvio para trás pode ter sido previsto como tomado. Se a condição for falsa, o processador descarta a instrução buscada no destino e volta ao **PC + 4 daquele desvio**, disponível como `PCplus4_ID`.
+
+| Situação | O que acontece |
 | :--- | :--- |
-| Desvio não tomado | Continua por `PC + 4`, sem descarte. |
-| Desvio tomado ou `jal` em ID | Redireciona para `PC_ID + imm_ID` e descarta IF: **1 bolha**. |
-| Desvio com operandos pendentes | Aguarda em ID até a dependência ser resolvida. |
-| `jalr` em EX | Redireciona para o alvo da ULA e descarta IF e ID: **2 bolhas**, além de eventuais esperas por dados. |
+| Previsão correta | Mantém a instrução buscada, **sem bolha de controle**. |
+| Previsão incorreta | Corrige o PC e descarta IF: **1 bolha**. |
+| Desvio esperando um operando | Aguarda em ID, a predição não elimina a dependência de dados. |
+| `jal` em ID | Redireciona para `PC_ID + imediato` e descarta IF: **1 bolha**. |
+| `jalr` em EX | Usa o destino calculado pela ULA e descarta IF e ID: **2 bolhas**. |
 
-O `jalr` em EX tem prioridade sobre o redirecionamento em ID e sobre `Stall`.
+As bolhas de controle da tabela podem se somar às esperas por dados. `jal` e `jalr` não são previstos por este preditor.
+
+### Quem escolhe o próximo PC?
+
+Os três MUXes à esquerda do PC trabalham em sequência:
+
+1. O primeiro escolhe o endereço correto de ID: `PCplus4_ID` ou o destino calculado pelo somador de ID. O seletor é `PCSrc_ID`, vindo da unidade de controle.
+2. O segundo aplica esse endereço quando `Redirect_ID = 1`. Caso contrário, mantém o endereço previsto em IF.
+3. O terceiro dá prioridade ao `jalr` que está em EX, pois ele é mais antigo que as instruções em ID e IF.
+
+A saída da XOR entra no pino chamado `PCSrc_ID` da unidade de conflitos. **Nesse pino, ela é um pedido de redirecionamento**, aceito apenas quando não há `Stall` nem `jalr` em EX. Esse caminho também atende a `jal`.
 
 <br>
 
-## Registradores de estágio e _clock_
+## Sinais de pausa e descarte
 
-As barreiras `IF/ID`, `ID/EX`, `EX/MEM` e `MEM/WB` propagam os dados e controles necessários aos estágios seguintes.
+| Sinal | Para que serve |
+| :--- | :--- |
+| `Stall` | Mantém PC e `IF/ID` parados enquanto falta um operando. |
+| `Redirect_ID` | Autoriza a correção do PC ou o salto `jal` de ID. |
+| `Flush_IF` | Troca a instrução que entraria em `IF/ID` por `0x00000013` (`nop`). |
+| `Bubble_ID` | Coloca controles neutros em `ID/EX`. |
 
-O `PC` e os registradores de estágio gravam na **descida**; o banco de registradores e a memória de dados gravam na **subida**. Assim, WB pode escrever um valor antes de ID capturá-lo no mesmo ciclo. Para mais, veja [bordas de _clock_ do pipeline simples](../pipeline/README.md#bordas-de-clock).
+**Pausar preserva uma instrução para executá-la depois, descartar elimina uma instrução do caminho errado.** Durante uma pausa, as instruções mais antigas continuam avançando. Um `jalr` em EX pode liberar a atualização do PC mesmo durante `Stall`.
+
+<br>
+
+## Clock e fim do programa
+
+O PC e os registradores de estágio capturam valores na **borda de descida**. O banco de registradores e a memória de dados escrevem na **borda de subida**. Assim, WB pode gravar um resultado antes de ID capturá-lo no mesmo ciclo.
+
+A unidade de controle ativa `Stop` ao encontrar um `opcode` não reconhecido, como no marcador `0xFFFFFFFF`. Isso interrompe a atualização do PC, as escritas na memória e o contador de ciclos.
