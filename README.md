@@ -99,7 +99,7 @@ java -jar logisim-evolution-4.1.0-all.jar
 > [!NOTE]
 > Os programas de [`codigos/`](codigos/) com prefixo `teste_pipeline_` já contêm as bolhas (`nop`) exigidas pelo _pipeline_ simples, que não possui _forwarding_ nem detecção de _hazard_. Como o `nop` é uma instrução válida, esses mesmos arquivos também rodam no monociclo e no _pipeline_ com encaminhamento, apenas gastando ciclos a mais.
 
-# Autores
+## Autores
 - Victória Stephanie Mottin - [vmottin@alunos.utfpr.edu.br](mailto:vmottin@alunos.utfpr.edu.br)
 - Pedro Henrique Tardivo Rodrigues - [pedrorodrigues.2006@alunos.utfpr.edu.br](mailto:pedrorodrigues.2006@alunos.utfpr.edu.br)
 - Leonardo dos Santos Pedro - [leonardopedro@alunos.utfpr.edu.br](mailto:leonardopedro@alunos.utfpr.edu.br)
