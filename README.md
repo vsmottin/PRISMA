@@ -64,6 +64,12 @@ Cada componente também tem seu próprio manual, com interface, funcionamento e 
 ## Convenções
 As regras de montagem e documentação dos circuitos: **nomenclatura**, **posição dos pinos**, **uso e nomeação de túneis** e **padrão dos READMEs** estão reunidas em **[`CONVENTIONS.md`](CONVENTIONS.md)**.
 
+## Como contribuir
+
+Perguntas, correções de texto, traduções, exemplos e melhorias nos circuitos são bem-vindos, mesmo para quem está começando. Veja o [guia de contribuição](CONTRIBUTING.md) e o [Código de Conduta](CODE_OF_CONDUCT.md).
+
+Para encontrar uma tarefa, procure as issues com as etiquetas [`good first issue`](https://github.com/vsmottin/PRISMA/labels/good%20first%20issue) e [`help wanted`](https://github.com/vsmottin/PRISMA/labels/help%20wanted).
+
 ## Tutorial em Video
 [![Projeto PRISMA tutorial - Primeiros Passos](https://img.youtube.com/vi/2wUBxHrwu9g/0.jpg)](https://www.youtube.com/watch?v=2wUBxHrwu9g)
 
@@ -92,5 +98,10 @@ java -jar logisim-evolution-4.1.0-all.jar
 
 > [!NOTE]
 > Os programas de [`codigos/`](codigos/) com prefixo `teste_pipeline_` já contêm as bolhas (`nop`) exigidas pelo _pipeline_ simples, que não possui _forwarding_ nem detecção de _hazard_. Como o `nop` é uma instrução válida, esses mesmos arquivos também rodam no monociclo e no _pipeline_ com encaminhamento, apenas gastando ciclos a mais.
+
+# Autores
+- Victória Stephanie Mottin - [vmottin@alunos.utfpr.edu.br](mailto:vmottin@alunos.utfpr.edu.br)
+- Pedro Henrique Tardivo Rodrigues - [pedrorodrigues.2006@alunos.utfpr.edu.br](mailto:pedrorodrigues.2006@alunos.utfpr.edu.br)
+- Leonardo dos Santos Pedro - [leonardopedro@alunos.utfpr.edu.br](mailto:leonardopedro@alunos.utfpr.edu.br)
 
 Este projeto está licenciado sob os termos da Licença MIT – consulte o arquivo LICENSE para obter detalhes.
