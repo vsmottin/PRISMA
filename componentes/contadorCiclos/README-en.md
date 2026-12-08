@@ -1,10 +1,10 @@
 [Português](README.md) | [Español](README-es.md) | English
 
-# Cycle counter
+# Cycle Counter
 
-![Cycle Counter Circuit](contadorCiclos_imagem.png)
+![Cycle counter circuit](contadorCiclos_imagem.png)
 
-The Cycle Counter is the component responsible for recording the total number of clock cycles elapsed during the execution of a program on the processor. It increments its value combinationally and stores the accumulated total in a sequential register.
+The cycle counter records the total number of clock cycles elapsed while a program runs on the processor. It increments its value using combinational logic and stores the accumulated count in a sequential register.
 
 <br>
 
@@ -13,29 +13,29 @@ The Cycle Counter is the component responsible for recording the total number of
 | Pin | Direction | Width | Description |
 | :--- | :---: | :---: | :--- |
 | `Clock` | Input | 1 bit | System clock signal (gated by the stop signal). |
-| `Contador` | Output | 32 bits | Accumulated value of total executed cycles. |
+| `Contador` | Output | 32 bits | Accumulated total number of executed cycles. |
 
 <br>
 
 ## Operation
 
-The module acts as a simple closed-loop accumulator. In its active state, on every rising edge of the received `Clock` signal, the current counter value is incremented by `1` (`Contador = Contador + 1`).
+The module acts as a simple accumulator with feedback. While active, it increments the current count by `1` on each rising edge of the received `Clock` signal (`Contador = Contador + 1`).
 
 ### Stop mechanism
 
-Although the internal circuit of the counter is purely a basic accumulator, the count freeze control is handled externally in the top-level unit (`main.circ`).
+Although the counter's internal circuit is a basic accumulator, the control that freezes the count is implemented externally in the parent circuit (`main.circ`).
 
-To pause the count when the program finishes or reaches a halt condition:
+To pause counting when the program finishes or reaches a stop condition:
 
-1. The main control unit (`ucPrincipal`) activates the **`Stop`** signal upon identifying a halt instruction or an invalid opcode.
-2. An external AND logic gate performs the operation `CLK & !Stop`.
-3. When `Stop` is `1`, the output of the AND gate is forced to `0`, freezing the clock signal that feeds the counter's register. This prevents further updates and keeps the count value frozen at its last state.
+1. The main control unit (`ucPrincipal`) asserts **`Stop`** when it detects a stop instruction or an invalid opcode.
+2. An external AND gate performs the operation `CLK & !Stop`.
+3. When `Stop` is `1`, the AND gate's output is forced to `0`, holding the counter register's clock signal low. This prevents further updates and preserves the last count.
 
 <br>
 
 ## Implementation
 
-To build this circuit in Logisim, blocks designed for basic sequential and combinational logic are used:
+The circuit uses Logisim blocks for basic sequential and combinational logic:
 
-* **Adder:** a circuit that continuously adds the constant `1` to the current counter value coming from the register.
-* **Register:** a component that stores the updated count. Its `D` input receives the result from the adder, and its `Q` output simultaneously feeds the adder itself and the `Contador` output pin.
+- **Adder:** continuously adds the constant `1` to the current counter value supplied by the register.
+- **Register:** stores the updated count. Its `D` input receives the adder's result, and its `Q` output feeds both the adder and the `Contador` output pin.
