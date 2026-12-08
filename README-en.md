@@ -64,6 +64,8 @@ Each component also has its own manual covering its interface, operation, and im
 Circuit construction and documentation standards—such as **naming conventions**, **pin placement**, **tunnel usage and naming**, and **README standards**—are gathered in **[`CONVENTIONS.md`](CONVENTIONS.md)**.
 
 ## Video tutorial
+> **Note:** The video tutorial below is currently available in Portuguese only.
+
 [![PRISMA Project tutorial - Getting Started](https://img.youtube.com/vi/2wUBxHrwu9g/0.jpg)](https://www.youtube.com/watch?v=2wUBxHrwu9g)
 
 ## Execution

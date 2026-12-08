@@ -64,6 +64,8 @@ Cada componente también tiene su propio manual que cubre su interfaz, funcionam
 Los estándares de construcción y documentación de los circuitos —como **convenciones de nomenclatura**, **ubicación de pines**, **uso y nombrado de túneles** y **estándares de los READMEs**— están reunidos en **[`CONVENTIONS.md`](CONVENTIONS.md)**.
 
 ## Tutorial en video
+> **Nota:** El video tutorial a continuación está disponible actualmente solo en portugués.
+
 [![Proyecto PRISMA tutorial - Primeros pasos](https://img.youtube.com/vi/2wUBxHrwu9g/0.jpg)](https://www.youtube.com/watch?v=2wUBxHrwu9g)
 
 ## Ejecución
